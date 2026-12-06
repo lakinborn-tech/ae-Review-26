@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AE Mission Control — Aerospace Engineering Review Game</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for synthesized sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 85%, rgba(99, 102, 241, 0.08), transparent 35%),
+        linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      min-height: 100vh;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Tactile game buttons */
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      filter: brightness(1.06);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      transition: all 0.14s ease;
+    }
+    .btn-secondary:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    /* Option card states */
+    .option-card {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1.5px solid rgba(148, 163, 184, 0.2);
+      transition: all 0.16s ease;
+    }
+    .option-card:hover:not(.locked) {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(30, 41, 59, 0.85);
+      transform: translateY(-1px);
+    }
+    .option-card.selected {
+      border-color: #38bdf8;
+      background: rgba(14, 165, 233, 0.14);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4);
+    }
+    .option-card.correct-pick {
+      border-color: #10b981;
+      background: rgba(16, 185, 129, 0.16);
+    }
+    .option-card.wrong-pick {
+      border-color: #f43f5e;
+      background: rgba(244, 63, 94, 0.16);
+    }
+    .option-card.missed-pick {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.12);
+      border-style: dashed;
+    }
+
+    /* Animations */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-in {
+      animation: fadeSlideUp 0.28s ease-out forwards;
+    }
+
+    @keyframes radarSweep {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .radar-sweep {
+      transform-origin: 180px 180px;
+      animation: radarSweep 7s linear infinite;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Main App Container -->
+  <div id="app" class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation / HUD -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <button id="brandHomeBtn" class="flex items-center gap-3 text-left group focus:outline-none">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 group-hover:scale-105 transition-transform">
+            <!-- Rocket/Aero Icon -->
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.926 14.926 0 01-5.841 2.58m-.119-8.54a6 6 0 00-7.381 5.84h4.8m2.581-5.84a14.927 14.927 0 00-2.58 5.84m2.699 2.7c-.103.021-.207.041-.311.06a15.09 15.09 0 01-2.448-2.448 14.9 14.9 0 01.06-.312m-2.24 2.39a4.493 4.493 0 00-1.757 4.306 4.493 4.493 0 004.306-1.758M16.5 9a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
+            </svg>
+          </div>
+          <div>
+            <div class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">AE Mission Control</div>
+            <div class="text-[11px] font-mono-tech text-sky-400 uppercase tracking-wider">Aerospace Engineering Review</div>
+          </div>
+        </button>
+
+        <!-- Live Telemetry HUD (visible during gameplay) -->
+        <div id="hudStats" class="hidden flex items-center gap-2 sm:gap-4">
+          <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+            <span class="text-xs text-slate-400 uppercase font-mono-tech">Mission</span>
+            <span id="hudMission" class="text-sm font-bold font-mono-tech text-sky-400">1/14</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+            <span class="text-xs text-slate-400 uppercase font-mono-tech">Score</span>
+            <span id="hudScore" class="text-sm font-bold font-mono-tech text-emerald-400">0</span>
+          </div>
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800">
+            <span class="text-amber-400 text-sm">🔥</span>
+            <span id="hudStreak" class="text-sm font-bold font-mono-tech text-amber-300">0</span>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex items-center gap-2">
+          <button id="soundToggleBtn" title="Toggle Sound Effects" class="p-2.5 rounded-xl btn-secondary text-slate-300 hover:text-white" aria-label="Toggle Sound">
+            <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+            <svg id="soundOffIcon" class="w-4 h-4 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
+            </svg>
+          </button>
+          <button id="exitGameBtn" class="hidden px-3 py-2 rounded-xl btn-secondary text-xs sm:text-sm font-semibold text-slate-200">
+            Menu
+          </button>
+        </div>
+      </div>
+
+      <!-- Thin Overall Progress Bar (visible during gameplay) -->
+      <div id="overallProgressWrap" class="hidden w-full h-1 bg-slate-900">
+        <div id="overallProgressBar" class="h-full bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+    </header>
+
+    <!-- Main Dynamic Content -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+      <!-- ==================== SCREEN 1: HOME / MISSION SELECT ==================== -->
+      <section id="homeScreen" class="animate-in space-y-8">
+        <!-- Hero Banner -->
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/80 border border-slate-800 p-6 sm:p-10 shadow-2xl">
+          <div class="max-w-3xl space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs font-mono-tech uppercase tracking-wider">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+              14 Engineering Scenarios &bull; 40 Exam Questions
+            </div>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+              Master Aerospace Scenarios, <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">One Question at a Time.</span>
+            </h1>
+            <p class="text-slate-300 text-base sm:text-lg leading-relaxed">
+              Analyze real-world aerospace engineering briefs, tackle multiple-choice and multi-select challenges, and get instant explanations after every single answer.
+            </p>
+
+            <!-- Action Buttons -->
+            <div class="pt-3 flex flex-wrap items-center gap-3">
+              <button id="startFullBtn" class="btn-primary px-6 py-3.5 rounded-2xl font-bold text-white text-sm sm:text-base flex items-center gap-2">
+                <span>Launch Full Review (All 14 Scenarios)</span>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </button>
+              <button id="startQuickBtn" class="btn-secondary px-5 py-3.5 rounded-2xl font-semibold text-sky-300 text-sm sm:text-base flex items-center gap-2">
+                <span>⚡ Quick 4-Scenario Drill</span>
+              </button>
+            </div>
+
+            <!-- Options Strip -->
+            <div class="pt-2 flex flex-wrap items-center gap-5 text-xs sm:text-sm text-slate-400">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="shuffleOptionsChk" type="checkbox" checked class="w-4 h-4 rounded accent-sky-500" />
+                <span>Shuffle answer choices</span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="shuffleScenariosChk" type="checkbox" class="w-4 h-4 rounded accent-sky-500" />
+                <span>Randomize scenario order</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Scenario Selector -->
+        <div class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 class="text-xl font-bold text-white">Or Choose Specific Scenarios</h2>
+              <p class="text-sm text-slate-400">Click any mission briefing below to practice just that scenario, or select multiple.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="selectAllBtn" class="text-xs font-semibold text-sky-400 hover:text-sky-300 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">Select All</button>
+              <button id="clearSelectionBtn" class="text-xs font-semibold text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">Clear</button>
+              <button id="startSelectedBtn" disabled class="btn-primary text-xs font-bold text-white px-4 py-1.5 rounded-lg">
+                Play Selected (<span id="selectedCount">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div id="scenarioGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 2: ACTIVE GAMEPLAY ==================== -->
+      <section id="gameScreen" class="hidden animate-in">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- LEFT PANEL: SCENARIO BRIEFING -->
+          <div class="lg:col-span-5 xl:col-span-5 space-y-4 lg:sticky lg:top-24">
+            <div class="rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl overflow-hidden">
+              <!-- Scenario Header -->
+              <div class="px-5 py-4 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span id="scenarioBadge" class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-mono-tech font-bold">
+                    SCENARIO 1
+                  </span>
+                  <h2 id="scenarioTitle" class="text-sm sm:text-base font-bold text-white truncate">Planetary Rover Prototype</h2>
+                </div>
+                <span id="scenarioTopic" class="shrink-0 text-[11px] font-mono-tech text-slate-400 uppercase hidden sm:inline">Design Process</span>
+              </div>
+
+              <!-- Scenario Body -->
+              <div class="p-5 sm:p-6 space-y-4">
+                <div id="scenarioText" class="text-sm sm:text-[15px] leading-relaxed text-slate-200 space-y-3">
+                  <!-- Scenario paragraphs injected here -->
+                </div>
+
+                <!-- Optional Table or Visual Aid (CubeSat Table, Rocket Table, ATC Radar SVG) -->
+                <div id="scenarioVisual" class="hidden pt-2"></div>
+              </div>
+            </div>
+
+            <!-- Question Dots within Current Scenario -->
+            <div class="rounded-2xl bg-slate-900/70 border border-slate-800 px-4 py-3 flex items-center justify-between">
+              <span class="text-xs font-mono-tech text-slate-400 uppercase">Scenario Questions</span>
+              <div id="scenarioQuestionDots" class="flex items-center gap-2">
+                <!-- Dots populated via JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT PANEL: ACTIVE QUESTION & FEEDBACK -->
+          <div class="lg:col-span-7 xl:col-span-7 space-y-5">
+            <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 sm:p-7 shadow-xl space-y-6">
+              <!-- Question Meta Header -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span id="questionCounter" class="text-xs font-mono-tech font-bold text-sky-400 uppercase tracking-wider">
+                    Question 1 of 3
+                  </span>
+                  <span class="text-slate-600">&bull;</span>
+                  <span id="questionTypeBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                    Multiple Choice
+                  </span>
+                </div>
+                <span id="questionIdTag" class="text-xs font-mono-tech text-slate-500">Key #1</span>
+              </div>
+
+              <!-- Question Prompt -->
+              <div id="questionPrompt" class="text-lg sm:text-xl font-bold text-white leading-snug">
+                <!-- Question text injected here -->
+              </div>
+
+              <!-- Helper instruction for multi-select -->
+              <div id="multiSelectHint" class="hidden text-xs sm:text-sm text-sky-300/90 bg-sky-500/10 border border-sky-500/20 rounded-xl px-3.5 py-2 flex items-center gap-2">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span id="multiSelectHintText">Select all answers that apply, then submit.</span>
+              </div>
+
+              <!-- Answer Choices Container -->
+              <div id="optionsContainer" class="space-y-3">
+                <!-- Option cards populated via JS -->
+              </div>
+
+              <!-- Submit / Next Action Row -->
+              <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div id="selectionStatusText" class="text-xs text-slate-400 font-mono-tech">
+                  Choose an answer to continue
+                </div>
+                <div class="flex items-center gap-3">
+                  <button id="submitAnswerBtn" disabled class="btn-primary w-full sm:w-auto px-7 py-3 rounded-2xl font-bold text-white text-sm sm:text-base">
+                    Check Answer
+                  </button>
+                  <button id="nextQuestionBtn" class="hidden btn-primary w-full sm:w-auto px-7 py-3 rounded-2xl font-bold text-white text-sm sm:text-base flex items-center justify-center gap-2">
+                    <span id="nextQuestionLabel">Next Question</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- INSTANT FEEDBACK CARD -->
+            <div id="feedbackCard" class="hidden animate-in rounded-3xl border p-5 sm:p-6 shadow-xl space-y-3">
+              <div class="flex items-start gap-3.5">
+                <div id="feedbackIconWrap" class="shrink-0 w-10 h-10 rounded-2xl flex items-center justify-center text-lg font-bold">
+                  <!-- Check / X icon -->
+                </div>
+                <div class="space-y-1.5 flex-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id="feedbackHeading" class="text-base sm:text-lg font-extrabold">Correct!</h3>
+                    <span id="feedbackPoints" class="text-xs font-mono-tech font-bold px-2.5 py-1 rounded-lg"></span>
+                  </div>
+                  <p id="feedbackBody" class="text-sm sm:text-[15px] leading-relaxed text-slate-200"></p>
+                  <div id="feedbackCorrectList" class="hidden pt-2 text-xs sm:text-sm text-slate-300"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 3: FINAL DEBRIEF / RESULTS ==================== -->
+      <section id="resultsScreen" class="hidden animate-in max-w-4xl mx-auto space-y-6">
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/90 border border-slate-800 p-6 sm:p-10 text-center space-y-5 shadow-2xl">
+          <div id="rankBadge" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-mono-tech uppercase tracking-widest">
+            Mission Debrief Complete
+          </div>
+          <h2 id="rankTitle" class="text-3xl sm:text-4xl font-extrabold text-white">Flight Director</h2>
+          <p id="rankMessage" class="text-slate-300 max-w-xl mx-auto text-sm sm:text-base">
+            Outstanding performance across the aerospace engineering scenarios.
+          </p>
+
+          <!-- Key Stats Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+              <div class="text-xs font-mono-tech text-slate-400 uppercase">Accuracy</div>
+              <div id="finalAccuracy" class="text-2xl sm:text-3xl font-extrabold text-sky-400 mt-1">0%</div>
+            </div>
+            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+              <div class="text-xs font-mono-tech text-slate-400 uppercase">Correct</div>
+              <div id="finalCorrect" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">0/0</div>
+            </div>
+            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+              <div class="text-xs font-mono-tech text-slate-400 uppercase">Score</div>
+              <div id="finalScore" class="text-2xl sm:text-3xl font-extrabold text-indigo-400 mt-1">0</div>
+            </div>
+            <div class="rounded-2xl bg-slate-950/70 border border-slate-800 p-4">
+              <div class="text-xs font-mono-tech text-slate-400 uppercase">Best Streak</div>
+              <div id="finalBestStreak" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="pt-4 flex flex-wrap items-center justify-center gap-3">
+            <button id="retryMissedBtn" class="hidden btn-primary px-6 py-3 rounded-2xl font-bold text-white text-sm sm:text-base">
+              🔁 Practice Missed Questions (<span id="missedCountSpan">0</span>)
+            </button>
+            <button id="replaySameBtn" class="btn-secondary px-6 py-3 rounded-2xl font-semibold text-white text-sm sm:text-base">
+              Play Again
+            </button>
+            <button id="backToMenuBtn" class="btn-secondary px-6 py-3 rounded-2xl font-semibold text-sky-300 text-sm sm:text-base">
+              Mission Select
+            </button>
+          </div>
+        </div>
+
+        <!-- Scenario-by-Scenario Breakdown -->
+        <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-5 sm:p-6 space-y-4">
+          <h3 class="text-lg font-bold text-white">Scenario Breakdown</h3>
+          <div id="resultsBreakdown" class="space-y-3">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Custom Modal for Confirming Exit (Never uses browser confirm/alert) -->
+  <div id="exitModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700 p-6 space-y-4 shadow-2xl animate-in">
+      <h3 class="text-lg font-bold text-white">Return to Mission Select?</h3>
+      <p class="text-sm text-slate-300">Your current review session progress will be reset if you return to the main menu.</p>
+      <div class="flex items-center justify-end gap-3 pt-2">
+        <button id="cancelExitBtn" class="btn-secondary px-4 py-2 rounded-xl text-sm font-semibold text-slate-200">Keep Playing</button>
+        <button id="confirmExitBtn" class="px-4 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-500 text-white transition">Exit to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLETE DATASET FROM UPLOADED TEST KEY (14 Scenarios, 40 Questions)
+    // =========================================================================
+    const SCENARIOS = [
+      {
+        id: 1,
+        title: "Planetary Rover Prototype",
+        topic: "Engineering Design Process",
+        paragraphs: [
+          "A design team is developing a prototype for a compact planetary rover intended for autonomous exploration of rocky terrain. The rover must include a modular chassis for easy repair and be able to traverse inclines of up to 20 degrees while carrying a 5-kilogram (kg) scientific payload.",
+          "The total mass of the rover cannot exceed 15 kg due to rocket payload constraints, and it must be constructed using off-the-shelf components to keep production costs below $2,000."
+        ],
+        questions: [
+          {
+            keyNum: 1,
+            type: "single",
+            prompt: "In which step of a standard engineering design process would the team most likely create the list of mass and cost limits described in the scenario?",
+            options: [
+              { text: "presenting the solution", correct: false },
+              { text: "constructing a prototype", correct: false },
+              { text: "defining the design problem", correct: true },
+              { text: "evaluating the final product", correct: false }
+            ],
+            feedback: "Identifying criteria and constraints—such as maximum mass (15 kg) and budget limits ($2,000)—happens at the beginning during the 'Define the Problem' step before brainstorming or building begins."
+          },
+          {
+            keyNum: 2,
+            type: "multi",
+            prompt: "Which constraints from the scenario are classified as functional requirements for the rover? Select all that apply.",
+            options: [
+              { text: "utilizing a modular chassis for repair", correct: false },
+              { text: "carrying a 5-kg scientific payload", correct: true },
+              { text: "traversing inclines of up to 20 degrees", correct: true },
+              { text: "keeping production costs below $2,000", correct: false },
+              { text: "maintaining a total mass of less than 15 kg", correct: false }
+            ],
+            feedback: "Functional requirements describe what the rover must DO to accomplish its mission: carrying a 5-kg payload and climbing 20-degree inclines. Mass limits, cost limits, and modular construction are physical/economic/structural constraints."
+          },
+          {
+            keyNum: 3,
+            type: "multi",
+            prompt: "Which of these protocols accurately describe how the team should evaluate potential rover design configurations? Select all that apply.",
+            options: [
+              { text: "The team should only test the solution with the lowest estimated cost.", correct: false },
+              { text: "The team should pick the solution that has the largest carrying capacity.", correct: false },
+              { text: "The team should test and evaluate multiple solutions so long as they adhere to the constraints.", correct: true },
+              { text: "Trade-offs between cost, mass, and carrying capacity should be considered throughout the design process.", correct: true },
+              { text: "Trade-offs between cost, mass, and carrying capacity can be used to determine which solution is definitely the best.", correct: false }
+            ],
+            feedback: "Good engineering evaluation tests multiple viable designs that meet constraints and continuously weighs trade-offs (cost vs. mass vs. capability), recognizing there is rarely one 'definitely best' answer without prioritizing criteria."
+          }
+        ]
+      },
+      {
+        id: 2,
+        title: "Satellite Solid-State Cooling",
+        topic: "Notebooks & Modeling",
+        paragraphs: [
+          "An engineering team is designing a solid-state cooling system for a small satellite's propulsion module. During a recent testing session, a student recorded the system's thermal performance in an engineering notebook. The entry includes a graph showing the rate of heat transfer. The graph indicates that as the power input increases, the cooling efficiency decreases significantly after reaching a threshold of 50 watts.",
+          "Based on these observations, the team lead argued that the current heat sink model is sufficient for the mission since the satellite will typically operate at 30 watts. However, a peer reviewer pointed out that the mission profile includes occasional solar flares where power surges could exceed 60 watts."
+        ],
+        questions: [
+          {
+            keyNum: 4,
+            type: "multi",
+            prompt: "Which practices should the student follow to ensure the engineering notebook entry described in the scenario is documented according to best practices? Select all that apply.",
+            options: [
+              { text: "signing and dating the bottom of the page", correct: true },
+              { text: "using a pencil to allow for corrections", correct: false },
+              { text: "removing pages that contain errors or failed data", correct: false },
+              { text: "labeling all drawings and components clearly in the sketch", correct: true },
+              { text: "including a witness signature to verify the recorded results", correct: true }
+            ],
+            feedback: "Engineering notebooks are legal technical records: always use ink (never pencil), never tear out pages, clearly label sketches, and include both your signature/date and a witness signature."
+          },
+          {
+            keyNum: 5,
+            type: "single",
+            prompt: "How does the graph in the notebook entry function as a model for the satellite's cooling system?",
+            options: [
+              { text: "It represents the mathematical relationship between power and efficiency.", correct: true },
+              { text: "It documents the raw temperature values without interpreting the data.", correct: false },
+              { text: "It provides a step-by-step assembly guide for the module.", correct: false },
+              { text: "It serves as a physical replica of the heat sink.", correct: false }
+            ],
+            feedback: "A graph is a mathematical/analytical model that visualizes how one variable (cooling efficiency) responds to changes in another variable (power input)."
+          },
+          {
+            keyNum: 6,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"The team lead's initial argument is limited because it fails to account for the ______ in the mission profile. By considering the peer reviewer's input, the team can identify ______ in the current solution and determine that the most appropriate next step is to ______.\"",
+            options: [
+              { text: "possibility of power surges", correct: true },
+              { text: "deficiencies", correct: true },
+              { text: "revise the heat sink design", correct: true },
+              { text: "60 watts", correct: false },
+              { text: "engineering notebook", correct: false }
+            ],
+            feedback: "Because solar flares can cause power surges above the 50W efficiency drop-off, the peer review reveals deficiencies in the current heat sink, requiring the team to revise the heat sink design."
+          }
+        ]
+      },
+      {
+        id: 3,
+        title: "Parachute Recovery System",
+        topic: "Prototyping & Trade-Offs",
+        paragraphs: [
+          "An engineering team is designing a parachute recovery system for a high-altitude research probe. To communicate the initial concept, a lead designer created two visuals: a detailed technical sketch showing the deployment mechanism, and a graph representing the predicted descent velocity over time.",
+          "During a design review, the team evaluated two potential canopy materials: a lightweight synthetic fabric (lighter, allowing a larger scientific payload, but higher risk of tearing at high speeds) and a more durable reinforced polymer (heavier, but provides a much higher safety margin during deployment). After reviewing the initial data, the team decided to move forward with a series of small-scale drops to gather real-world performance data."
+        ],
+        questions: [
+          {
+            keyNum: 7,
+            type: "single",
+            prompt: "How do the visual tools described in the scenario assist the engineering team in communicating their design idea?",
+            options: [
+              { text: "They act as a physical prototype.", correct: false },
+              { text: "They provide a final list of material costs.", correct: false },
+              { text: "They replace the need for physical testing.", correct: false },
+              { text: "They illustrate physical components and functional behavior.", correct: true }
+            ],
+            feedback: "The technical sketch illustrates the physical components (deployment mechanism), while the velocity-over-time graph illustrates the system's predicted functional behavior."
+          },
+          {
+            keyNum: 8,
+            type: "single",
+            prompt: "Which step of the design process best aligns with the task of conducting a series of small-scale drops to gather real-world data?",
+            options: [
+              { text: "Present Solution", correct: false },
+              { text: "Develop Solution", correct: false },
+              { text: "Generate Concept", correct: false },
+              { text: "Construct and Test", correct: true }
+            ],
+            feedback: "Building small-scale prototypes and running physical drop tests to collect real-world performance data is the core of the 'Construct and Test' phase."
+          },
+          {
+            keyNum: 9,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"The team recognizes that selecting the ______ improves the safety margin but simultaneously restricts the available ______. This decision-making process demonstrates that engineering often involves ______ where designers must balance competing priorities rather than finding a single perfect answer.\"",
+            options: [
+              { text: "reinforced polymer", correct: true },
+              { text: "scientific payload", correct: true },
+              { text: "multiple viable solutions", correct: true },
+              { text: "lightweight synthetic fabric", correct: false },
+              { text: "more durable reinforced polymer", correct: false }
+            ],
+            feedback: "Choosing the heavier reinforced polymer increases safety but reduces the mass budget left for the scientific payload—a classic example of balancing trade-offs among multiple viable solutions."
+          }
+        ]
+      },
+      {
+        id: 4,
+        title: "CubeSat Structural Model",
+        topic: "CAD & Constraints",
+        paragraphs: [
+          "An engineering team is developing a structural model of a CubeSat to evaluate its internal layout before final assembly. The team established these design requirements:",
+          "• Fit within a 10 cm × 10 cm × 11.35 cm envelope.\n• Maximum mass of 1.33 kg.\n• Maintain an internal temperature between 0°C and 40°C during orbit.\n• All external sensors must have an unobstructed field of view."
+        ],
+        visualType: "table",
+        tableData: {
+          caption: "CubeSat Internal Component Masses",
+          headers: ["Component", "Mass (g)"],
+          rows: [
+            ["Flight computer", "150"],
+            ["Battery pack", "420"],
+            ["Communication module", "110"],
+            ["Payload sensor", "280"],
+            ["Internal cabling", "45"]
+          ]
+        },
+        questions: [
+          {
+            keyNum: 10,
+            type: "single",
+            prompt: "Based on the scenario, which requirement is classified as a structural constraint for the CubeSat design?",
+            options: [
+              { text: "maintaining internal temperatures", correct: false },
+              { text: "ensuring sensors have clear views", correct: false },
+              { text: "operating within a vacuum environment", correct: false },
+              { text: "fitting within a 10 cm × 10 cm × 11.35 cm envelope", correct: true }
+            ],
+            feedback: "Physical size and dimensional limits (10 cm × 10 cm × 11.35 cm) define the CubeSat's physical geometry and structure, making it a structural constraint."
+          },
+          {
+            keyNum: 11,
+            type: "multi",
+            prompt: "Which two aspects of the CubeSat would be best represented by a 3D CAD model?",
+            options: [
+              { text: "orbit decay timing", correct: false },
+              { text: "physical dimensions", correct: true },
+              { text: "total production cost", correct: false },
+              { text: "internal component layout", correct: true },
+              { text: "thermal conductivity rates", correct: false }
+            ],
+            feedback: "3D CAD models excel at representing exact physical dimensions and verifying how internal components fit together without interference (internal component layout)."
+          },
+          {
+            keyNum: 12,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"The values in the table are measured in ______ and represent the distribution of weight for various ______. This information is used to verify whether the design complies with the overall ______ of 1.33 kg.\"",
+            options: [
+              { text: "grams", correct: true },
+              { text: "internal components", correct: true },
+              { text: "mass constraint", correct: true },
+              { text: "maximum mass", correct: false },
+              { text: "unobstructed field of view", correct: false }
+            ],
+            feedback: "The table lists masses in grams (g) for the internal components (totaling 1,005 g = 1.005 kg) so engineers can verify compliance with the overall 1.33 kg mass constraint."
+          }
+        ]
+      },
+      {
+        id: 5,
+        title: "Autonomous UAV Avoidance",
+        topic: "Control Systems & Logic",
+        paragraphs: [
+          "A design team is developing an autonomous Unmanned Aerial Vehicle (UAV) for environmental monitoring. The UAV is equipped with an ultrasonic sensor to detect obstacles and a propulsion system consisting of four brushless motors. The system utilizes a closed-loop control system to maintain an even hover when in flight.",
+          "During operation, the sensor provides real-time distance data to an onboard flight controller. If the sensor detects an object within 2 meters, the controller must immediately adjust the motor speeds to move the UAV away from the obstacle. The team is currently writing the logic that will allow the UAV to automatically avoid collisions by checking the sensor value in a continuous loop."
+        ],
+        questions: [
+          {
+            keyNum: 13,
+            type: "single",
+            prompt: "What is the primary function of the closed-loop control system in the UAV described in the scenario?",
+            options: [
+              { text: "to record video footage for later review", correct: false },
+              { text: "to increase the maximum flight speed of the motors", correct: false },
+              { text: "to manually override the autopilot during a power failure", correct: false },
+              { text: "to use sensor feedback to maintain a stable flight position", correct: true }
+            ],
+            feedback: "A closed-loop (feedback) control system continuously reads sensor data and adjusts outputs (motor speeds) to maintain a desired state, such as an even, stable hover."
+          },
+          {
+            keyNum: 14,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 2 correct terms: \"In this autonomous system, the ______ functions as the primary input that gathers data from the environment, while the ______ acts as the output that executes the physical response.\"",
+            options: [
+              { text: "ultrasonic sensor", correct: true },
+              { text: "brushless motor array", correct: true },
+              { text: "sensor", correct: false },
+              { text: "UAV", correct: false },
+              { text: "continuous loop", correct: false }
+            ],
+            feedback: "The ultrasonic sensor is the specific input device detecting obstacle distance, and the brushless motor array is the actuator/output that changes thrust to steer the UAV."
+          },
+          {
+            keyNum: 15,
+            type: "single",
+            prompt: "The team needs to write a line of logic for the UAV to detect an obstacle and avoid it. What is the first line of an IF-THEN statement that would trigger an avoidance maneuver?",
+            options: [
+              { text: "IF distance > 2 THEN engage maneuver.", correct: false },
+              { text: "IF distance < 2 THEN engage maneuver.", correct: true },
+              { text: "IF velocity > 10 THEN engage maneuver.", correct: false },
+              { text: "IF velocity < 10 THEN engage maneuver.", correct: false }
+            ],
+            feedback: "The scenario states the UAV must react if an object is detected WITHIN 2 meters—meaning the measured distance is less than 2 (IF distance < 2 THEN engage maneuver)."
+          }
+        ]
+      },
+      {
+        id: 6,
+        title: "Cargo Aircraft Wing Spar",
+        topic: "Aerospace Materials",
+        paragraphs: [
+          "An engineering team is selecting materials for the wing spar of a new long-range cargo aircraft. The spar must withstand significant aerodynamic loads, including upward bending during flight and downward force while on the runway. The team is evaluating three materials: a traditional 7075 aluminum alloy, a high-strength titanium alloy, and a carbon fiber reinforced polymer (CFRP).",
+          "The design requirements specify that the material must have a high strength-to-weight ratio and high modulus of elasticity. During initial testing, the team simulated various loading conditions, including tension on the bottom of the spar and compression on the top during a steady climb."
+        ],
+        questions: [
+          {
+            keyNum: 16,
+            type: "single",
+            prompt: "Why is the modulus of elasticity a critical mechanical property for the wing spar described in the scenario?",
+            options: [
+              { text: "It determines the final purchase price of the alloy.", correct: false },
+              { text: "It reduces the amount of drag produced by the wing.", correct: false },
+              { text: "It quantifies the strength of the wing relative to its mass.", correct: false },
+              { text: "It ensures the wing can resist loads without permanent deformation.", correct: true }
+            ],
+            feedback: "Modulus of elasticity (stiffness) measures how much a material resists elastic deformation under load, ensuring the wing spar flexes safely and returns to its original shape without permanent deformation."
+          },
+          {
+            keyNum: 17,
+            type: "multi",
+            prompt: "Which properties of carbon fiber reinforced polymer (CFRP) would support its use as a wing spar? Select all that apply.",
+            options: [
+              { text: "ease of repair in the field", correct: false },
+              { text: "low resistance to corrosion", correct: false },
+              { text: "excellent fatigue resistance", correct: true },
+              { text: "high strength-to-weight ratio", correct: true },
+              { text: "ability to be molded into complex shapes", correct: true }
+            ],
+            feedback: "CFRP is prized in aerospace for its high strength-to-weight ratio, excellent fatigue resistance under cyclic flight loads, and moldability into complex aerodynamic shapes (whereas field repair is actually difficult and corrosion resistance is high)."
+          },
+          {
+            keyNum: 18,
+            type: "multi",
+            prompt: "Select the 3 terms from the key that relate to the spar's structural loading: \"As lift forces push upward on the wing, the spar experiences ______ stress. This results in the material on the top of the spar being subjected to ______, while the material on the bottom of the spar is simultaneously subjected to ______.\"",
+            options: [
+              { text: "bending", correct: true },
+              { text: "compression", correct: true },
+              { text: "plastic deformation", correct: true },
+              { text: "carbon fiber reinforced polymer", correct: false },
+              { text: "downward force", correct: false }
+            ],
+            feedback: "Upward lift creates bending stress—putting the top surface in compression (and the bottom surface in tension; note that the test key lists 'bending', 'compression', and 'plastic deformation' as the three selected key terms)."
+          }
+        ]
+      },
+      {
+        id: 7,
+        title: "Air Traffic Control & VOR",
+        topic: "Navigation & ATC",
+        paragraphs: [
+          "A regional air traffic control (ATC) center is managing a busy corridor involving several aircraft at different altitudes and headings. The ATC system uses a combination of primary and secondary radar to track aircraft positions, transponder codes, and altitudes. One controller is monitoring a flight display that shows Flight AE102 at an altitude of 11,800 feet.",
+          "Simultaneously, a navigation system reading from a nearby ground-based VOR (VHF Omnidirectional Range) station indicates that Flight AE102 is currently on the 322-degree radial. The controller notices Flight AE102's projected path will bring it within 3 miles of Flight AE205, which is maintaining 12,000 feet."
+        ],
+        visualType: "radar",
+        questions: [
+          {
+            keyNum: 19,
+            type: "single",
+            prompt: "Based on the navigation readings on the screen, what is the position of Flight AE102 relative to the VOR station?",
+            options: [
+              { text: "outbound northwest of the station", correct: true },
+              { text: "just past the station heading southeast", correct: false },
+              { text: "circling the station at a distance of 322 miles", correct: false },
+              { text: "flying toward the station from the northwest at 322 knots", correct: false }
+            ],
+            feedback: "VOR radials always radiate OUTWARD from the station. Since Flight AE102 is located on the 322° radial (northwest) and has a heading of 322° NW, it is flying outbound northwest away from the VOR station."
+          },
+          {
+            keyNum: 20,
+            type: "multi",
+            prompt: "Which statements accurately describe the primary purposes of the air traffic control system? Select all that apply.",
+            options: [
+              { text: "to maintain an orderly flow of air traffic", correct: true },
+              { text: "to prevent collisions between aircraft in flight", correct: true },
+              { text: "to calculate the total fuel cost for each airline", correct: false },
+              { text: "to provide pilots with safety alerts and warnings", correct: true },
+              { text: "to reduce aircraft flight time as much as possible", correct: false }
+            ],
+            feedback: "ATC exists to keep skies safe and organized: preventing collisions, maintaining an orderly flow of traffic, and providing pilots with timely safety alerts and weather/traffic warnings."
+          }
+        ]
+      },
+      {
+        id: 8,
+        title: "Flight Simulator Recovery",
+        topic: "Flight Controls & Safety",
+        paragraphs: [
+          "A student pilot is using a high-fidelity flight simulator to practice recovery from emergency situations. During the session, the student manipulates the yoke to control the aircraft's ailerons and elevators while using the rudder pedals to coordinate turns. The simulation is designed to reflect real-world physics, showing how these flight controls interact with the aircraft's attitude.",
+          "During the simulation, the student encounters a storm while piloting. The student attempts to correct the craft, but accidentally causes the aircraft to roll, resulting in engine stall and a critical failure."
+        ],
+        questions: [
+          {
+            keyNum: 21,
+            type: "single",
+            prompt: "In the flight simulator described in the scenario, which action by the student causes the aircraft to roll to the left?",
+            options: [
+              { text: "pulling back on the yoke", correct: false },
+              { text: "turning the yoke to the left", correct: true },
+              { text: "pressing the left rudder pedal", correct: false },
+              { text: "releasing the right rudder pedal", correct: false }
+            ],
+            feedback: "Turning the yoke left deflects the ailerons (left aileron up, right aileron down), generating a rolling moment that banks the aircraft to the left."
+          },
+          {
+            keyNum: 22,
+            type: "multi",
+            prompt: "Based on the scenario, which factors contributed to the critical failure? Select all that apply.",
+            options: [
+              { text: "pilot error", correct: true },
+              { text: "excessive fuel", correct: false },
+              { text: "high air traffic", correct: false },
+              { text: "severe weather", correct: true },
+              { text: "mechanical failure", correct: true }
+            ],
+            feedback: "The scenario highlights three compounding factors: encountering a storm (severe weather), accidentally rolling the aircraft while correcting (pilot error), and the resulting engine stall (mechanical failure)."
+          },
+          {
+            keyNum: 23,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 2 correct terms: \"The simulated aircraft accident in the scenario was caused by a ______ of events. This happening is ______ for aircraft accidents, even with experienced pilots.\"",
+            options: [
+              { text: "sequence", correct: true },
+              { text: "typical", correct: true },
+              { text: "flight simulator", correct: false },
+              { text: "emergency situations", correct: false },
+              { text: "rudder pedals", correct: false }
+            ],
+            feedback: "Aviation accidents are rarely caused by one single isolated mistake; they typically result from a chain or sequence of compounding events (often called the 'accident chain')."
+          }
+        ]
+      },
+      {
+        id: 9,
+        title: "Aircraft Forces & Axes",
+        topic: "Flight Dynamics",
+        paragraphs: [
+          "A test pilot is evaluating a new high-performance aircraft in a flight simulator to study its stability and control. The simulator records the aircraft's behavior as it moves through the air, influenced by four primary forces.",
+          "To test the aircraft's agility, the pilot executes a series of maneuvers, rotating the aircraft around its center of gravity. These rotations occur along three mutually perpendicular lines: one extending from the nose to the tail, one from wingtip to wingtip, and one passing vertically through the fuselage."
+        ],
+        questions: [
+          {
+            keyNum: 24,
+            type: "single",
+            prompt: "Which axis of the aircraft described in the scenario extends from wingtip to wingtip?",
+            options: [
+              { text: "lateral axis", correct: true },
+              { text: "vertical axis", correct: false },
+              { text: "horizontal axis", correct: false },
+              { text: "longitudinal axis", correct: false }
+            ],
+            feedback: "The lateral axis runs from wingtip to wingtip (pitch occurs around it). The longitudinal axis runs nose-to-tail (roll), and the vertical axis runs top-to-bottom (yaw)."
+          },
+          {
+            keyNum: 25,
+            type: "single",
+            prompt: "The wings of an aircraft are primarily designed to benefit from which fundamental force?",
+            options: [
+              { text: "drag", correct: false },
+              { text: "lift", correct: true },
+              { text: "thrust", correct: false },
+              { text: "weight", correct: false }
+            ],
+            feedback: "Aircraft wings are shaped as airfoils specifically to generate lift—the upward aerodynamic force that opposes weight and keeps the aircraft airborne."
+          },
+          {
+            keyNum: 26,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 4 correct terms: \"When the pilot raises the nose, the aircraft is performing a ______ motion around the ______ axis. If the nose moves left or right without tilting, the aircraft is performing a ______ motion around the ______ axis.\"",
+            options: [
+              { text: "pitch", correct: true },
+              { text: "lateral", correct: true },
+              { text: "yaw", correct: true },
+              { text: "vertical", correct: true },
+              { text: "wingtip", correct: false }
+            ],
+            feedback: "Raising/lowering the nose is pitch around the lateral axis; swinging the nose left/right is yaw around the vertical axis."
+          }
+        ]
+      },
+      {
+        id: 10,
+        title: "Surveillance Drone Airfoil",
+        topic: "Aerodynamics & Math",
+        paragraphs: [
+          "An aerospace engineer is designing a new airfoil for a high-altitude surveillance drone. To ensure the drone can generate enough lift at its cruising altitude of 10,000 meters, the engineer must perform several critical calculations.",
+          "The engineer uses the lift equation to determine the required wing area and the drag equation to estimate the engine thrust needed to maintain a constant speed. The drone's airfoil has a specific coefficient of lift and coefficient of drag determined through previous wind tunnel testing."
+        ],
+        questions: [
+          {
+            keyNum: 27,
+            type: "single",
+            prompt: "Based on the formula T = 15.04 − 0.00649h, what happens to the calculated temperature as the drone's altitude (h) increases?",
+            options: [
+              { text: "The temperature remains constant.", correct: false },
+              { text: "The temperature increases linearly.", correct: false },
+              { text: "The temperature decreases linearly.", correct: true },
+              { text: "The temperature decreases exponentially.", correct: false }
+            ],
+            feedback: "The equation T = 15.04 − 0.00649h is a linear function with a negative slope (−0.00649), meaning temperature decreases at a steady, linear rate as altitude h increases in the troposphere."
+          },
+          {
+            keyNum: 28,
+            type: "single",
+            prompt: "The drone has a wing area (A) of 10 m², moves at a velocity (v) of 20 m/s, and flies in an air density (ρ) of 1.2 kg/m³. If the coefficient of lift C_L is 0.5, calculate the total lift (L) in newtons using C_L = 2L / (Aρv²).",
+            options: [
+              { text: "1200 N", correct: true },
+              { text: "1520 N", correct: false },
+              { text: "890 N", correct: false },
+              { text: "1890 N", correct: false }
+            ],
+            feedback: "Rearranging for L gives L = ½ · C_L · A · ρ · v² = 0.5 × 0.5 × 10 × 1.2 × (20)² = 0.5 × 0.5 × 10 × 1.2 × 400 = 1200 N."
+          },
+          {
+            keyNum: 29,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"An increase in __________ at high altitudes would typically lead to a decrease in total force, whereas doubling the __________ of the drone would result in a four-fold increase in the total ___________ force.\"",
+            options: [
+              { text: "Air density", correct: true },
+              { text: "velocity", correct: true },
+              { text: "drag", correct: true },
+              { text: "meters", correct: false },
+              { text: "airfoil", correct: false }
+            ],
+            feedback: "Both lift and drag depend directly on air density (ρ) and the square of velocity (v²). Because velocity is squared, doubling velocity multiplies total drag (and lift) by 2² = 4."
+          }
+        ]
+      },
+      {
+        id: 11,
+        title: "Aircraft Stability & Controls",
+        topic: "Aircraft Components",
+        paragraphs: [
+          "An engineering student is exploring the relationship between an aircraft's major components and its ability to maintain stable flight. The aircraft consists of fixed components, such as the fuselage and wings, and movable control surfaces.",
+          "During a flight simulation, the student observes how the pilot uses input devices—the yoke and rudder pedals—to move specific parts of the aircraft."
+        ],
+        questions: [
+          {
+            keyNum: 30,
+            type: "single",
+            prompt: "Which major component of the aircraft described in the scenario houses the cockpit and serves as the main body to which other components are attached?",
+            options: [
+              { text: "elevator", correct: false },
+              { text: "fuselage", correct: true },
+              { text: "rudder", correct: false },
+              { text: "stabilizer", correct: false }
+            ],
+            feedback: "The fuselage is the central body of the aircraft that houses the crew, passengers, and payload, and connects the wings and tail (empennage)."
+          },
+          {
+            keyNum: 31,
+            type: "multi",
+            prompt: "Which statements correctly describe how a component affects aircraft stability and control? Select all that apply.",
+            options: [
+              { text: "Ailerons allow the pilot to control roll motion.", correct: true },
+              { text: "Fixed wings provide the primary source of thrust.", correct: false },
+              { text: "The fuselage provides lift when the aircraft moves forward.", correct: false },
+              { text: "The horizontal stabilizer helps maintain longitudinal stability.", correct: true },
+              { text: "The vertical stabilizer prevents the aircraft from yawing uncontrollably.", correct: true }
+            ],
+            feedback: "Ailerons control roll, the horizontal stabilizer provides longitudinal (pitch) stability, and the vertical stabilizer provides directional (yaw) stability. Engines provide thrust, and wings provide lift."
+          },
+          {
+            keyNum: 32,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"When the pilot pulls back on the yoke, the pilot is moving the ______ to change the pitch. Pushing the left rudder pedal deflects the ______ to move the nose left. Finally, turning the yoke to the right moves the ______ to cause the aircraft to bank.\"",
+            options: [
+              { text: "elevators", correct: true },
+              { text: "rudders", correct: true },
+              { text: "ailerons", correct: true },
+              { text: "control surfaces", correct: false },
+              { text: "flight", correct: false }
+            ],
+            feedback: "The three primary movable flight control surfaces are elevators (pitch), rudder (yaw), and ailerons (roll/bank)."
+          }
+        ]
+      },
+      {
+        id: 12,
+        title: "High-Altitude Rocketry",
+        topic: "Propulsion & Stability",
+        paragraphs: [
+          "A rocketry team is preparing for a high-altitude launch and must ensure the vehicle will fly in a predictable, straight path. During the design phase, the team uses a rocket engine performance chart to select a motor that provides sufficient thrust for the rocket's total mass.",
+          "To ensure consistent performance, the team plans to test the final configuration using a swing test to confirm that the rocket naturally returns to a stable position when disturbed by the wind."
+        ],
+        visualType: "table",
+        tableData: {
+          caption: "Rocket Motor Thrust vs. Time",
+          headers: ["Time (s)", "Thrust (N)"],
+          rows: [
+            ["0.0", "0"],
+            ["0.5", "12"],
+            ["1.0", "25"],
+            ["1.5", "22"],
+            ["2.0", "0"]
+          ]
+        },
+        questions: [
+          {
+            keyNum: 33,
+            type: "single",
+            prompt: "Based on the thrust data table, what is the average thrust of the rocket motor over its total burn duration?",
+            options: [
+              { text: "12.0 N", correct: true },
+              { text: "14.5 N", correct: false },
+              { text: "14.75 N", correct: false },
+              { text: "25.0 N", correct: false }
+            ],
+            feedback: "Averaging the five recorded thrust data points: (0 + 12 + 25 + 22 + 0) ÷ 5 = 59 ÷ 5 = 11.8 N, which rounds to 12.0 N."
+          },
+          {
+            keyNum: 34,
+            type: "multi",
+            prompt: "Which statements accurately describe how the center of gravity and center of pressure influence the flight of the rocket? Select all that apply.",
+            options: [
+              { text: "The rocket rotates around the center of gravity.", correct: true },
+              { text: "Moving the center of pressure forward increases stability.", correct: false },
+              { text: "The center of gravity is the point where lift forces are balanced.", correct: false },
+              { text: "The center of pressure is the location where the net aerodynamic forces act.", correct: true },
+              { text: "Stability is achieved when the center of gravity is behind the center of pressure.", correct: false }
+            ],
+            feedback: "A rocket rotates around its Center of Gravity (CG), while aerodynamic forces act at the Center of Pressure (CP). For stable flight, CG must be AHEAD (closer to the nose) of CP."
+          },
+          {
+            keyNum: 35,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"For a rocket to achieve stable flight, the center of gravity must be positioned ______ of the center of pressure. This relative positioning ensures that if the rocket tilts, the air hitting the fins will create a ______ that will force the vehicle back into a ______ orientation.\"",
+            options: [
+              { text: "forward", correct: true },
+              { text: "stabilizing moment", correct: true },
+              { text: "nose-forward", correct: true },
+              { text: "stable position", correct: false },
+              { text: "high-altitude", correct: false }
+            ],
+            feedback: "When CG is forward of CP, any wind disturbance pushes on the rear fins (at CP), creating a restoring/stabilizing moment that rotates the rocket back into a nose-forward flight path—just like a weathervane."
+          }
+        ]
+      },
+      {
+        id: 13,
+        title: "High-Altitude Cockpit & ECS",
+        topic: "Human Factors & Physiology",
+        paragraphs: [
+          "A group of aerospace engineers is designing an aircraft for high-altitude flight. To adapt to the high-altitude conditions, the team is utilizing environmental control systems (ECS) to maintain a safe environment for the pilot.",
+          "The engineers are also prioritizing the cockpit design to ensure the pilot is comfortable and able to maintain control during high-stress maneuvers."
+        ],
+        questions: [
+          {
+            keyNum: 36,
+            type: "single",
+            prompt: "What physiological condition is most likely to occur as the pilot increases altitude?",
+            options: [
+              { text: "anemia", correct: false },
+              { text: "decompression", correct: false },
+              { text: "hypoxia", correct: true },
+              { text: "hypertension", correct: false }
+            ],
+            feedback: "At higher altitudes, lower atmospheric pressure reduces the partial pressure of oxygen entering the bloodstream, leading to hypoxia (oxygen deficiency in body tissues)."
+          },
+          {
+            keyNum: 37,
+            type: "multi",
+            prompt: "Which aircraft systems would be best utilized to meet the design requirements in the scenario? Select all that apply.",
+            options: [
+              { text: "cabin pressurization", correct: true },
+              { text: "fuel injection system", correct: false },
+              { text: "supplemental oxygen", correct: true },
+              { text: "supportive seat design", correct: true },
+              { text: "landing gear hydraulics", correct: false }
+            ],
+            feedback: "Cabin pressurization and supplemental oxygen address high-altitude life support (ECS), while supportive seat design addresses pilot comfort and control during high-stress maneuvers."
+          },
+          {
+            keyNum: 38,
+            type: "multi",
+            prompt: "Complete the statement by selecting the 3 correct terms: \"The engineers should use ______ principles to ensure that controls are within easy reach and displays are easy to read. This focus on ______ prevention is a key part of the broader field of ______, which ensures that technology is designed to match the capabilities and limitations of the user.\"",
+            options: [
+              { text: "ergonomics", correct: true },
+              { text: "pilot error", correct: true },
+              { text: "human factors", correct: true },
+              { text: "cockpit design", correct: false },
+              { text: "environmental control systems (ECS)", correct: false }
+            ],
+            feedback: "Ergonomics optimizes physical reach and readability to reduce pilot error, all within the broader discipline of human factors engineering."
+          }
+        ]
+      },
+      {
+        id: 14,
+        title: "Wind Tunnel Transport Model",
+        topic: "Aircraft Configuration",
+        paragraphs: [
+          "A design team is evaluating a scale model of a new transport aircraft in a wind tunnel. The aircraft consists of a central fuselage, high-mounted wings, and an empennage (tail section). The empennage includes a horizontal stabilizer and a vertical stabilizer.",
+          "During the test, the team observes how the aircraft reacts to air disturbances. To evaluate control, the team uses a remote system to manipulate the movable components: ailerons on the wings, elevators on the horizontal stabilizer, and a rudder on the vertical stabilizer."
+        ],
+        questions: [
+          {
+            keyNum: 39,
+            type: "single",
+            prompt: "Which major aircraft component described in the scenario is primarily responsible for generating lift?",
+            options: [
+              { text: "elevator", correct: false },
+              { text: "fuselage", correct: false },
+              { text: "rudder", correct: false },
+              { text: "wings", correct: true }
+            ],
+            feedback: "The wings are the primary lifting surfaces of an aircraft, shaped to create pressure differences that generate upward lift."
+          },
+          {
+            keyNum: 40,
+            type: "single",
+            prompt: "Which statement accurately describes the role of the fixed components (stabilizers) on the aircraft?",
+            options: [
+              { text: "to generate thrust to propel the craft forward", correct: false },
+              { text: "to act as a rigid structure that houses other components of the craft", correct: false },
+              { text: "to control movable components of the aircraft used to initiate maneuvers", correct: false },
+              { text: "to provide restoring forces that return the aircraft to a stable flight position", correct: true }
+            ],
+            feedback: "Fixed stabilizing surfaces—the horizontal and vertical stabilizers—generate aerodynamic restoring forces that automatically return the aircraft toward a stable flight attitude after an air disturbance."
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. SOUND ENGINE (Tone.js synthesized subtle aerospace feedback)
+    // =========================================================================
+    let soundEnabled = true;
+    let synth = null;
+
+    function initAudio() {
+      try {
+        if (!synth && typeof Tone !== "undefined") {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.01, decay: 0.12, sustain: 0.05, release: 0.25 }
+          }).toDestination();
+          synth.volume.value = -12;
+        }
+      } catch (e) {
+        // Ignore audio errors if blocked by browser policy
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!synth) return;
+        if (Tone.context.state !== "running") {
+          Tone.start();
+        }
+        const now = Tone.now();
+        if (type === "select") {
+          synth.triggerAttackRelease("C5", "32n", now);
+        } else if (type === "correct") {
+          synth.triggerAttackRelease("E5", "16n", now);
+          synth.triggerAttackRelease("A5", "8n", now + 0.08);
+        } else if (type === "wrong") {
+          synth.triggerAttackRelease("D3", "16n", now);
+          synth.triggerAttackRelease("C3", "8n", now + 0.1);
+        } else if (type === "complete") {
+          synth.triggerAttackRelease("C5", "16n", now);
+          synth.triggerAttackRelease("E5", "16n", now + 0.1);
+          synth.triggerAttackRelease("G5", "16n", now + 0.2);
+          synth.triggerAttackRelease("C6", "4n", now + 0.3);
+        }
+      } catch (e) {
+        // Silent fallback
+      }
+    }
+
+    // =========================================================================
+    // 3. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      selectedScenarioIds: new Set(),
+      activeScenarios: [],     // Array of scenario objects (possibly subset for missed questions)
+      scenarioIdx: 0,
+      questionIdx: 0,
+      currentOptions: [],      // Shuffled or ordered options for the active question
+      selectedOptionIndices: new Set(),
+      answered: false,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      history: []              // { scenarioId, scenarioTitle, keyNum, isCorrect }
+    };
+
+    // =========================================================================
+    // 4. DOM REFERENCES
+    // =========================================================================
+    const els = {
+      homeScreen: document.getElementById("homeScreen"),
+      gameScreen: document.getElementById("gameScreen"),
+      resultsScreen: document.getElementById("resultsScreen"),
+      hudStats: document.getElementById("hudStats"),
+      hudMission: document.getElementById("hudMission"),
+      hudScore: document.getElementById("hudScore"),
+      hudStreak: document.getElementById("hudStreak"),
+      exitGameBtn: document.getElementById("exitGameBtn"),
+      overallProgressWrap: document.getElementById("overallProgressWrap"),
+      overallProgressBar: document.getElementById("overallProgressBar"),
+      scenarioGrid: document.getElementById("scenarioGrid"),
+      selectedCount: document.getElementById("selectedCount"),
+      startSelectedBtn: document.getElementById("startSelectedBtn"),
+      shuffleOptionsChk: document.getElementById("shuffleOptionsChk"),
+      shuffleScenariosChk: document.getElementById("shuffleScenariosChk"),
+      scenarioBadge: document.getElementById("scenarioBadge"),
+      scenarioTitle: document.getElementById("scenarioTitle"),
+      scenarioTopic: document.getElementById("scenarioTopic"),
+      scenarioText: document.getElementById("scenarioText"),
+      scenarioVisual: document.getElementById("scenarioVisual"),
+      scenarioQuestionDots: document.getElementById("scenarioQuestionDots"),
+      questionCounter: document.getElementById("questionCounter"),
+      questionTypeBadge: document.getElementById("questionTypeBadge"),
+      questionIdTag: document.getElementById("questionIdTag"),
+      questionPrompt: document.getElementById("questionPrompt"),
+      multiSelectHint: document.getElementById("multiSelectHint"),
+      multiSelectHintText: document.getElementById("multiSelectHintText"),
+      optionsContainer: document.getElementById("optionsContainer"),
+      selectionStatusText: document.getElementById("selectionStatusText"),
+      submitAnswerBtn: document.getElementById("submitAnswerBtn"),
+      nextQuestionBtn: document.getElementById("nextQuestionBtn"),
+      nextQuestionLabel: document.getElementById("nextQuestionLabel"),
+      feedbackCard: document.getElementById("feedbackCard"),
+      feedbackIconWrap: document.getElementById("feedbackIconWrap"),
+      feedbackHeading: document.getElementById("feedbackHeading"),
+      feedbackPoints: document.getElementById("feedbackPoints"),
+      feedbackBody: document.getElementById("feedbackBody"),
+      feedbackCorrectList: document.getElementById("feedbackCorrectList"),
+      rankTitle: document.getElementById("rankTitle"),
+      rankMessage: document.getElementById("rankMessage"),
+      finalAccuracy: document.getElementById("finalAccuracy"),
+      finalCorrect: document.getElementById("finalCorrect"),
+      finalScore: document.getElementById("finalScore"),
+      finalBestStreak: document.getElementById("finalBestStreak"),
+      retryMissedBtn: document.getElementById("retryMissedBtn"),
+      missedCountSpan: document.getElementById("missedCountSpan"),
+      resultsBreakdown: document.getElementById("resultsBreakdown"),
+      exitModal: document.getElementById("exitModal"),
+      soundOnIcon: document.getElementById("soundOnIcon"),
+      soundOffIcon: document.getElementById("soundOffIcon")
+    };
+
+    // =========================================================================
+    // 5. UTILITY FUNCTIONS
+    // =========================================================================
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getTotalQuestionsInSession() {
+      return state.activeScenarios.reduce((sum, s) => sum + s.questions.length, 0);
+    }
+
+    function showScreen(screenName) {
+      els.homeScreen.classList.add("hidden");
+      els.gameScreen.classList.add("hidden");
+      els.resultsScreen.classList.add("hidden");
+
+      const inGame = screenName === "game";
+      els.hudStats.classList.toggle("hidden", !inGame);
+      els.exitGameBtn.classList.toggle("hidden", !inGame);
+      els.overallProgressWrap.classList.toggle("hidden", !inGame);
+
+      if (screenName === "home") els.homeScreen.classList.remove("hidden");
+      if (screenName === "game") els.gameScreen.classList.remove("hidden");
+      if (screenName === "results") els.resultsScreen.classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // =========================================================================
+    // 6. HOME SCREEN RENDERING
+    // =========================================================================
+    function renderScenarioGrid() {
+      els.scenarioGrid.innerHTML = "";
+      SCENARIOS.forEach((sc) => {
+        const isSelected = state.selectedScenarioIds.has(sc.id);
+        const card = document.createElement("div");
+        card.className = `rounded-2xl p-4 border cursor-pointer transition-all flex flex-col justify-between gap-3 ${
+          isSelected
+            ? "bg-sky-500/15 border-sky-400 shadow-lg shadow-sky-500/10"
+            : "bg-slate-900/80 border-slate-800 hover:border-slate-600 hover:bg-slate-900"
+        }`;
+
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-mono-tech font-bold px-2 py-0.5 rounded-md ${
+                isSelected ? "bg-sky-400/20 text-sky-300" : "bg-slate-800 text-slate-400"
+              }">SCENARIO ${sc.id}</span>
+              <span class="text-[11px] font-mono-tech text-slate-400">${sc.questions.length} Qs</span>
+            </div>
+            <h3 class="font-bold text-white text-sm sm:text-base leading-snug">${sc.title}</h3>
+            <p class="text-xs text-slate-400">${sc.topic}</p>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+            <span class="text-xs font-semibold ${isSelected ? "text-sky-300" : "text-slate-500"}">
+              ${isSelected ? "✓ Selected" : "Click to select"}
+            </span>
+            <button data-quick-id="${sc.id}" class="quick-launch-btn text-xs font-bold text-sky-400 hover:text-sky-300 px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 transition">
+              Play Now →
+            </button>
+          </div>
+        `;
+
+        card.addEventListener("click", (e) => {
+          if (e.target.closest(".quick-launch-btn")) return;
+          if (state.selectedScenarioIds.has(sc.id)) {
+            state.selectedScenarioIds.delete(sc.id);
+          } else {
+            state.selectedScenarioIds.add(sc.id);
+          }
+          playSound("select");
+          renderScenarioGrid();
+        });
+
+        card.querySelector(".quick-launch-btn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          startSession([sc]);
+        });
+
+        els.scenarioGrid.appendChild(card);
+      });
+
+      els.selectedCount.textContent = state.selectedScenarioIds.size;
+      els.startSelectedBtn.disabled = state.selectedScenarioIds.size === 0;
+    }
+
+    // =========================================================================
+    // 7. VISUAL AIDS (DATA TABLES & ATC VOR RADAR SVG)
+    // =========================================================================
+    function buildVisualAid(scenario) {
+      if (scenario.visualType === "table" && scenario.tableData) {
+        const { caption, headers, rows } = scenario.tableData;
+        return `
+          <div class="rounded-2xl overflow-hidden border border-slate-700/80 bg-slate-950/70">
+            <div class="px-3.5 py-2 bg-slate-800/70 text-xs font-mono-tech text-sky-300 uppercase tracking-wider">
+              ${caption}
+            </div>
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b border-slate-800 text-xs font-mono-tech text-slate-400">
+                  ${headers.map(h => `<th class="px-3.5 py-2">${h}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70 text-slate-200">
+                ${rows.map(r => `
+                  <tr class="hover:bg-slate-900/60">
+                    ${r.map((cell, i) => `<td class="px-3.5 py-2 ${i === 1 ? "font-mono-tech text-sky-300 font-semibold" : ""}">${cell}</td>`).join("")}
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      if (scenario.visualType === "radar") {
+        // Accurate recreation of the Page 13 VOR / ATC Radar display
+        return `
+          <div class="rounded-2xl border border-emerald-500/30 bg-[#05120a] p-3 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between text-[11px] font-mono-tech text-emerald-400/80 mb-1 px-1">
+              <span>VOR / ATC RADAR DISPLAY</span>
+              <span>RADIAL 322° NW</span>
+            </div>
+            <svg viewBox="0 0 360 360" class="w-full max-w-[300px] h-auto" role="img" aria-label="ATC Radar showing Flight AE102 on 322 degree radial NW and Flight AE205 heading 141 degrees SE">
+              <!-- Outer glow & rings -->
+              <circle cx="180" cy="180" r="158" fill="#041509" stroke="#22c55e" stroke-width="2" />
+              <circle cx="180" cy="180" r="146" fill="none" stroke="#22c55e" stroke-width="1" stroke-dasharray="3 5" opacity="0.7" />
+              <circle cx="180" cy="180" r="115" fill="none" stroke="#16a34a" stroke-width="1" opacity="0.6" />
+              <circle cx="180" cy="180" r="80" fill="none" stroke="#16a34a" stroke-width="1" opacity="0.6" />
+              <circle cx="180" cy="180" r="45" fill="none" stroke="#16a34a" stroke-width="1" opacity="0.6" />
+
+              <!-- Crosshairs -->
+              <line x1="22" y1="180" x2="338" y2="180" stroke="#15803d" stroke-width="1" opacity="0.55" />
+              <line x1="180" y1="22" x2="180" y2="338" stroke="#15803d" stroke-width="1" opacity="0.55" />
+
+              <!-- Subtle animated radar sweep wedge -->
+              <g class="radar-sweep" opacity="0.18">
+                <path d="M180,180 L180,22 A158,158 0 0,1 260,44 Z" fill="#22c55e" />
+              </g>
+
+              <!-- 322° NW Radial Dashed Orange Line (322 deg clockwise from North = -38 deg from top) -->
+              <line x1="180" y1="180" x2="83" y2="56" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4" />
+              <!-- VOR Center Dot -->
+              <circle cx="180" cy="180" r="4" fill="#f59e0b" />
+              <text x="188" y="194" fill="#86efac" font-size="10" font-family="JetBrains Mono, monospace">VOR</text>
+
+              <!-- Degree Markers -->
+              <text x="172" y="15" fill="#4ade80" font-size="10" font-family="JetBrains Mono, monospace">N</text>
+              <text x="64" y="45" fill="#fbbf24" font-size="11" font-weight="bold" font-family="JetBrains Mono, monospace">322°</text>
+              <text x="276" y="324" fill="#fbbf24" font-size="10" font-family="JetBrains Mono, monospace">141°</text>
+
+              <!-- Flight AE205 Blip (Farther NW on radial) -->
+              <circle cx="114" cy="96" r="6" fill="#4ade80" opacity="0.35" />
+              <circle cx="114" cy="96" r="3.5" fill="#bbf7d0" />
+              <!-- Callout line to AE205 box -->
+              <line x1="118" y1="94" x2="175" y2="70" stroke="#f59e0b" stroke-width="1.3" />
+              <rect x="175" y="42" width="136" height="50" rx="6" fill="#f8fafc" stroke="#f59e0b" stroke-width="1.5" />
+              <text x="243" y="57" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold" font-family="Inter, sans-serif">Flt AE205</text>
+              <text x="243" y="71" text-anchor="middle" fill="#334155" font-size="10" font-family="Inter, sans-serif">Heading: 141° SE</text>
+              <text x="243" y="84" text-anchor="middle" fill="#334155" font-size="10" font-family="Inter, sans-serif">Altitude: 120</text>
+
+              <!-- Flight AE102 Blip (Closer to VOR on 322° radial) -->
+              <circle cx="151" cy="143" r="6" fill="#4ade80" opacity="0.35" />
+              <circle cx="151" cy="143" r="3.5" fill="#bbf7d0" />
+              <!-- Callout line to AE102 box -->
+              <line x1="148" y1="148" x2="112" y2="205" stroke="#f59e0b" stroke-width="1.3" />
+              <rect x="46" y="205" width="136" height="50" rx="6" fill="#f8fafc" stroke="#f59e0b" stroke-width="1.5" />
+              <text x="114" y="220" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="bold" font-family="Inter, sans-serif">Flt AE102</text>
+              <text x="114" y="234" text-anchor="middle" fill="#334155" font-size="10" font-family="Inter, sans-serif">Heading: 322° NW</text>
+              <text x="114" y="247" text-anchor="middle" fill="#334155" font-size="10" font-family="Inter, sans-serif">Altitude: 118</text>
+            </svg>
+          </div>
+        `;
+      }
+
+      return "";
+    }
+
+    // =========================================================================
+    // 8. GAMEPLAY ENGINE
+    // =========================================================================
+    function startSession(scenariosList) {
+      let list = scenariosList.map(s => ({ ...s, questions: [...s.questions] }));
+      if (els.shuffleScenariosChk.checked && list.length > 1) {
+        list = shuffleArray(list);
+      }
+
+      state.activeScenarios = list;
+      state.scenarioIdx = 0;
+      state.questionIdx = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.totalAnswered = 0;
+      state.totalCorrect = 0;
+      state.history = [];
+
+      showScreen("game");
+      renderCurrentQuestion();
+    }
+
+    function renderCurrentQuestion() {
+      const scenario = state.activeScenarios[state.scenarioIdx];
+      const question = scenario.questions[state.questionIdx];
+
+      state.answered = false;
+      state.selectedOptionIndices.clear();
+      state.currentOptions = els.shuffleOptionsChk.checked
+        ? shuffleArray(question.options)
+        : [...question.options];
+
+      // Update HUD
+      els.hudMission.textContent = `${state.scenarioIdx + 1}/${state.activeScenarios.length}`;
+      els.hudScore.textContent = state.score;
+      els.hudStreak.textContent = state.streak;
+
+      const totalQs = getTotalQuestionsInSession();
+      const pct = totalQs > 0 ? Math.round((state.totalAnswered / totalQs) * 100) : 0;
+      els.overallProgressBar.style.width = `${pct}%`;
+
+      // Render Left Scenario Panel
+      els.scenarioBadge.textContent = `SCENARIO ${scenario.id}`;
+      els.scenarioTitle.textContent = scenario.title;
+      els.scenarioTopic.textContent = scenario.topic;
+      els.scenarioText.innerHTML = scenario.paragraphs
+        .map(p => `<p class="whitespace-pre-line">${p}</p>`)
+        .join("");
+
+      const visualHtml = buildVisualAid(scenario);
+      if (visualHtml) {
+        els.scenarioVisual.innerHTML = visualHtml;
+        els.scenarioVisual.classList.remove("hidden");
+      } else {
+        els.scenarioVisual.innerHTML = "";
+        els.scenarioVisual.classList.add("hidden");
+      }
+
+      // Render Question Dots for current scenario
+      els.scenarioQuestionDots.innerHTML = "";
+      scenario.questions.forEach((q, idx) => {
+        const record = state.history.find(h => h.keyNum === q.keyNum);
+        const dot = document.createElement("div");
+        let dotClass = "bg-slate-700 text-slate-400 border-slate-600";
+        if (record) {
+          dotClass = record.isCorrect
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500"
+            : "bg-rose-500/20 text-rose-300 border-rose-500";
+        } else if (idx === state.questionIdx) {
+          dotClass = "bg-sky-500 text-white border-sky-300 scale-110 shadow shadow-sky-500/40";
+        }
+        dot.className = `w-7 h-7 rounded-full border text-xs font-mono-tech font-bold flex items-center justify-center transition-all ${dotClass}`;
+        dot.textContent = idx + 1;
+        els.scenarioQuestionDots.appendChild(dot);
+      });
+
+      // Render Right Question Panel
+      els.questionCounter.textContent = `Question ${state.questionIdx + 1} of ${scenario.questions.length}`;
+      els.questionIdTag.textContent = `Test Key #${question.keyNum}`;
+      els.questionPrompt.textContent = question.prompt;
+
+      const isMulti = question.type === "multi";
+      if (isMulti) {
+        const correctCount = question.options.filter(o => o.correct).length;
+        els.questionTypeBadge.textContent = "Multi-Select";
+        els.questionTypeBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30";
+        els.multiSelectHint.classList.remove("hidden");
+        els.multiSelectHintText.textContent = `Select all answers that apply (hint: ${correctCount} correct), then click Check Answer.`;
+      } else {
+        els.questionTypeBadge.textContent = "Multiple Choice";
+        els.questionTypeBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30";
+        els.multiSelectHint.classList.add("hidden");
+      }
+
+      // Render Options
+      els.optionsContainer.innerHTML = "";
+      const letters = ["A", "B", "C", "D", "E", "F"];
+      state.currentOptions.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.dataset.index = idx;
+        btn.className = "option-card w-full text-left p-4 rounded-2xl flex items-start gap-3.5 cursor-pointer";
+
+        const indicatorShape = isMulti ? "rounded-md" : "rounded-full";
+        btn.innerHTML = `
+          <div class="option-indicator shrink-0 mt-0.5 w-6 h-6 ${indicatorShape} border-2 border-slate-600 flex items-center justify-center text-xs font-mono-tech font-bold text-slate-400 transition-colors">
+            ${letters[idx]}
+          </div>
+          <span class="text-sm sm:text-[15px] text-slate-100 leading-snug flex-1">${opt.text}</span>
+          <span class="option-status-icon shrink-0 text-sm font-bold hidden"></span>
+        `;
+
+        btn.addEventListener("click", () => handleOptionClick(idx, isMulti));
+        els.optionsContainer.appendChild(btn);
+      });
+
+      // Reset buttons & feedback
+      els.submitAnswerBtn.disabled = true;
+      els.submitAnswerBtn.classList.remove("hidden");
+      els.nextQuestionBtn.classList.add("hidden");
+      els.feedbackCard.classList.add("hidden");
+      els.selectionStatusText.textContent = isMulti
+        ? "Select one or more choices"
+        : "Select one choice";
+    }
+
+    function handleOptionClick(idx, isMulti) {
+      if (state.answered) return;
+
+      if (isMulti) {
+        if (state.selectedOptionIndices.has(idx)) {
+          state.selectedOptionIndices.delete(idx);
+        } else {
+          state.selectedOptionIndices.add(idx);
+        }
+      } else {
+        state.selectedOptionIndices.clear();
+        state.selectedOptionIndices.add(idx);
+      }
+
+      playSound("select");
+      updateOptionSelectionUI(isMulti);
+    }
+
+    function updateOptionSelectionUI(isMulti) {
+      const cards = els.optionsContainer.querySelectorAll(".option-card");
+      const letters = ["A", "B", "C", "D", "E", "F"];
+      cards.forEach((card, idx) => {
+        const isSel = state.selectedOptionIndices.has(idx);
+        const ind = card.querySelector(".option-indicator");
+        card.classList.toggle("selected", isSel);
+        if (isSel) {
+          ind.classList.remove("border-slate-600", "text-slate-400");
+          ind.classList.add("border-sky-400", "bg-sky-500", "text-white");
+          ind.textContent = isMulti ? "✓" : letters[idx];
+        } else {
+          ind.classList.add("border-slate-600", "text-slate-400");
+          ind.classList.remove("border-sky-400", "bg-sky-500", "text-white");
+          ind.textContent = letters[idx];
+        }
+      });
+
+      const count = state.selectedOptionIndices.size;
+      els.submitAnswerBtn.disabled = count === 0;
+      els.selectionStatusText.textContent = count === 0
+        ? (isMulti ? "Select one or more choices" : "Select one choice")
+        : `${count} choice${count > 1 ? "s" : ""} selected`;
+    }
+
+    function checkAnswer() {
+      if (state.answered || state.selectedOptionIndices.size === 0) return;
+      state.answered = true;
+
+      const scenario = state.activeScenarios[state.scenarioIdx];
+      const question = scenario.questions[state.questionIdx];
+
+      // Determine exact correctness
+      let allCorrectSelected = true;
+      let anyWrongSelected = false;
+
+      state.currentOptions.forEach((opt, idx) => {
+        const picked = state.selectedOptionIndices.has(idx);
+        if (opt.correct && !picked) allCorrectSelected = false;
+        if (!opt.correct && picked) anyWrongSelected = true;
+      });
+
+      const isCorrect = allCorrectSelected && !anyWrongSelected;
+
+      // Update stats
+      state.totalAnswered++;
+      let pointsEarned = 0;
+      if (isCorrect) {
+        state.totalCorrect++;
+        state.streak++;
+        if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+        pointsEarned = 100 + Math.min(state.streak - 1, 5) * 20;
+        state.score += pointsEarned;
+        playSound("correct");
+      } else {
+        state.streak = 0;
+        playSound("wrong");
+      }
+
+      state.history.push({
+        scenarioId: scenario.id,
+        scenarioTitle: scenario.title,
+        keyNum: question.keyNum,
+        isCorrect
+      });
+
+      // Update HUD
+      els.hudScore.textContent = state.score;
+      els.hudStreak.textContent = state.streak;
+      const totalQs = getTotalQuestionsInSession();
+      els.overallProgressBar.style.width = `${Math.round((state.totalAnswered / totalQs) * 100)}%`;
+
+      // Update Scenario Question Dot immediately
+      const dots = els.scenarioQuestionDots.children;
+      if (dots[state.questionIdx]) {
+        dots[state.questionIdx].className = `w-7 h-7 rounded-full border text-xs font-mono-tech font-bold flex items-center justify-center transition-all ${
+          isCorrect
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500"
+            : "bg-rose-500/20 text-rose-300 border-rose-500"
+        }`;
+      }
+
+      // Highlight Option Cards
+      const cards = els.optionsContainer.querySelectorAll(".option-card");
+      cards.forEach((card, idx) => {
+        card.classList.add("locked");
+        card.classList.remove("selected");
+        const opt = state.currentOptions[idx];
+        const picked = state.selectedOptionIndices.has(idx);
+        const statusIcon = card.querySelector(".option-status-icon");
+        const ind = card.querySelector(".option-indicator");
+
+        if (opt.correct && picked) {
+          card.classList.add("correct-pick");
+          ind.className = "option-indicator shrink-0 mt-0.5 w-6 h-6 rounded-full bg-emerald-500 border-2 border-emerald-400 flex items-center justify-center text-xs font-bold text-white";
+          ind.textContent = "✓";
+          statusIcon.textContent = "Correct";
+          statusIcon.className = "option-status-icon shrink-0 text-xs font-mono-tech font-bold text-emerald-400";
+        } else if (!opt.correct && picked) {
+          card.classList.add("wrong-pick");
+          ind.className = "option-indicator shrink-0 mt-0.5 w-6 h-6 rounded-full bg-rose-500 border-2 border-rose-400 flex items-center justify-center text-xs font-bold text-white";
+          ind.textContent = "✕";
+          statusIcon.textContent = "Incorrect";
+          statusIcon.className = "option-status-icon shrink-0 text-xs font-mono-tech font-bold text-rose-400";
+        } else if (opt.correct && !picked) {
+          card.classList.add("missed-pick");
+          ind.className = "option-indicator shrink-0 mt-0.5 w-6 h-6 rounded-full bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-xs font-bold text-amber-300";
+          ind.textContent = "!";
+          statusIcon.textContent = "Missed";
+          statusIcon.className = "option-status-icon shrink-0 text-xs font-mono-tech font-bold text-amber-400";
+        } else {
+          card.style.opacity = "0.55";
+        }
+      });
+
+      // Render Feedback Card
+      els.feedbackCard.classList.remove(
+        "hidden",
+        "bg-emerald-950/60", "border-emerald-500/40",
+        "bg-rose-950/60", "border-rose-500/40"
+      );
+
+      if (isCorrect) {
+        els.feedbackCard.classList.add("bg-emerald-950/60", "border-emerald-500/40");
+        els.feedbackIconWrap.className = "shrink-0 w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-lg font-bold";
+        els.feedbackIconWrap.textContent = "✓";
+        els.feedbackHeading.className = "text-base sm:text-lg font-extrabold text-emerald-300";
+        els.feedbackHeading.textContent = state.streak >= 3 ? `Correct! ${state.streak} in a row!` : "Correct!";
+        els.feedbackPoints.className = "text-xs font-mono-tech font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300";
+        els.feedbackPoints.textContent = `+${pointsEarned} pts`;
+        els.feedbackCorrectList.classList.add("hidden");
+      } else {
+        els.feedbackCard.classList.add("bg-rose-950/60", "border-rose-500/40");
+        els.feedbackIconWrap.className = "shrink-0 w-10 h-10 rounded-2xl bg-rose-500/20 text-rose-300 flex items-center justify-center text-lg font-bold";
+        els.feedbackIconWrap.textContent = "✕";
+        els.feedbackHeading.className = "text-base sm:text-lg font-extrabold text-rose-300";
+        els.feedbackHeading.textContent = "Not Quite — Review the Feedback";
+        els.feedbackPoints.className = "text-xs font-mono-tech font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300";
+        els.feedbackPoints.textContent = "+0 pts";
+
+        const correctTexts = question.options.filter(o => o.correct).map(o => o.text);
+        els.feedbackCorrectList.innerHTML = `<span class="font-semibold text-amber-300">Correct Answer${correctTexts.length > 1 ? "s" : ""}:</span> ${correctTexts.join(" • ")}`;
+        els.feedbackCorrectList.classList.remove("hidden");
+      }
+
+      els.feedbackBody.textContent = question.feedback;
+
+      // Toggle Submit -> Next Button
+      els.submitAnswerBtn.classList.add("hidden");
+      els.nextQuestionBtn.classList.remove("hidden");
+
+      const isLastQInScenario = state.questionIdx === scenario.questions.length - 1;
+      const isLastScenario = state.scenarioIdx === state.activeScenarios.length - 1;
+
+      if (isLastQInScenario && isLastScenario) {
+        els.nextQuestionLabel.textContent = "View Mission Debrief";
+      } else if (isLastQInScenario) {
+        els.nextQuestionLabel.textContent = "Next Scenario";
+      } else {
+        els.nextQuestionLabel.textContent = "Next Question";
+      }
+
+      els.selectionStatusText.textContent = isCorrect ? "Telemetry nominal — ready to advance" : "Review highlighted answers above";
+    }
+
+    function advanceToNext() {
+      const scenario = state.activeScenarios[state.scenarioIdx];
+      if (state.questionIdx < scenario.questions.length - 1) {
+        state.questionIdx++;
+        renderCurrentQuestion();
+      } else if (state.scenarioIdx < state.activeScenarios.length - 1) {
+        state.scenarioIdx++;
+        state.questionIdx = 0;
+        renderCurrentQuestion();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        showResults();
+      }
+    }
+
+    // =========================================================================
+    // 9. RESULTS / MISSION DEBRIEF SCREEN
+    // =========================================================================
+    function showResults() {
+      playSound("complete");
+      showScreen("results");
+
+      const acc = state.totalAnswered > 0
+        ? Math.round((state.totalCorrect / state.totalAnswered) * 100)
+        : 0;
+
+      els.finalAccuracy.textContent = `${acc}%`;
+      els.finalCorrect.textContent = `${state.totalCorrect}/${state.totalAnswered}`;
+      els.finalScore.textContent = state.score;
+      els.finalBestStreak.textContent = state.bestStreak;
+
+      // Assign Aerospace Rank
+      let rank = "Flight Cadet";
+      let msg = "Good start! Review the missed scenarios below and try the missed-question drill to lock in these concepts.";
+      if (acc >= 90) {
+        rank = "Flight Director";
+        msg = "Exceptional mastery of aerospace engineering principles, calculations, and flight systems!";
+      } else if (acc >= 75) {
+        rank = "Chief Aerospace Engineer";
+        msg = "Strong performance! A quick pass over the few missed items will have you completely exam-ready.";
+      } else if (acc >= 60) {
+        rank = "Mission Specialist";
+        msg = "Solid progress! Use the Missed Questions practice button below to strengthen your weaker topics.";
+      }
+      els.rankTitle.textContent = rank;
+      els.rankMessage.textContent = msg;
+
+      // Missed Questions Button
+      const missedKeyNums = new Set(state.history.filter(h => !h.isCorrect).map(h => h.keyNum));
+      if (missedKeyNums.size > 0) {
+        els.missedCountSpan.textContent = missedKeyNums.size;
+        els.retryMissedBtn.classList.remove("hidden");
+      } else {
+        els.retryMissedBtn.classList.add("hidden");
+      }
+
+      // Build Scenario Breakdown
+      els.resultsBreakdown.innerHTML = "";
+      state.activeScenarios.forEach((sc) => {
+        const scRecords = state.history.filter(h => h.scenarioId === sc.id);
+        const scCorrect = scRecords.filter(r => r.isCorrect).length;
+        const scTotal = scRecords.length;
+        const scPct = scTotal > 0 ? Math.round((scCorrect / scTotal) * 100) : 0;
+
+        const barColor = scPct === 100
+          ? "bg-emerald-500"
+          : scPct >= 60
+            ? "bg-sky-500"
+            : "bg-amber-500";
+
+        const row = document.createElement("div");
+        row.className = "rounded-2xl bg-slate-950/60 border border-slate-800 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+        row.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono-tech font-bold text-sky-400">SCENARIO ${sc.id}</span>
+              <span class="text-sm font-bold text-white">${sc.title}</span>
+            </div>
+            <div class="text-xs text-slate-400">${sc.topic}</div>
+          </div>
+          <div class="flex items-center gap-4 sm:w-56">
+            <div class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full ${barColor} rounded-full" style="width: ${scPct}%;"></div>
+            </div>
+            <span class="text-xs font-mono-tech font-bold text-slate-200 w-12 text-right">${scCorrect}/${scTotal}</span>
+          </div>
+        `;
+        els.resultsBreakdown.appendChild(row);
+      });
+    }
+
+    function retryMissedQuestions() {
+      const missedKeyNums = new Set(state.history.filter(h => !h.isCorrect).map(h => h.keyNum));
+      const filteredScenarios = [];
+
+      SCENARIOS.forEach((sc) => {
+        const missedQs = sc.questions.filter(q => missedKeyNums.has(q.keyNum));
+        if (missedQs.length > 0) {
+          filteredScenarios.push({ ...sc, questions: missedQs });
+        }
+      });
+
+      if (filteredScenarios.length > 0) {
+        startSession(filteredScenarios);
+      }
+    }
+
+    // =========================================================================
+    // 10. EVENT LISTENERS
+    // =========================================================================
+    document.getElementById("startFullBtn").addEventListener("click", () => {
+      startSession(SCENARIOS);
+    });
+
+    document.getElementById("startQuickBtn").addEventListener("click", () => {
+      const quickFour = shuffleArray(SCENARIOS).slice(0, 4);
+      startSession(quickFour);
+    });
+
+    document.getElementById("selectAllBtn").addEventListener("click", () => {
+      SCENARIOS.forEach(s => state.selectedScenarioIds.add(s.id));
+      renderScenarioGrid();
+    });
+
+    document.getElementById("clearSelectionBtn").addEventListener("click", () => {
+      state.selectedScenarioIds.clear();
+      renderScenarioGrid();
+    });
+
+    els.startSelectedBtn.addEventListener("click", () => {
+      const chosen = SCENARIOS.filter(s => state.selectedScenarioIds.has(s.id));
+      if (chosen.length > 0) startSession(chosen);
+    });
+
+    els.submitAnswerBtn.addEventListener("click", checkAnswer);
+    els.nextQuestionBtn.addEventListener("click", advanceToNext);
+
+    els.retryMissedBtn.addEventListener("click", retryMissedQuestions);
+    document.getElementById("replaySameBtn").addEventListener("click", () => {
+      startSession(state.activeScenarios);
+    });
+    document.getElementById("backToMenuBtn").addEventListener("click", () => {
+      showScreen("home");
+    });
+
+    // Exit Modal Handling
+    function openExitModal() {
+      if (!els.gameScreen.classList.contains("hidden")) {
+        els.exitModal.classList.remove("hidden");
+      } else {
+        showScreen("home");
+      }
+    }
+
+    els.exitGameBtn.addEventListener("click", openExitModal);
+    document.getElementById("brandHomeBtn").addEventListener("click", openExitModal);
+    document.getElementById("cancelExitBtn").addEventListener("click", () => {
+      els.exitModal.classList.add("hidden");
+    });
+    document.getElementById("confirmExitBtn").addEventListener("click", () => {
+      els.exitModal.classList.add("hidden");
+      showScreen("home");
+    });
+
+    // Sound Toggle
+    document.getElementById("soundToggleBtn").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      els.soundOnIcon.classList.toggle("hidden", !soundEnabled);
+      els.soundOffIcon.classList.toggle("hidden", soundEnabled);
+      if (soundEnabled) playSound("select");
+    });
+
+    // Initialize Home Screen
+    renderScenarioGrid();
+  </script>
+</body>
+</html>
